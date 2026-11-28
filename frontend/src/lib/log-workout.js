@@ -177,6 +177,10 @@ export function buildLoggedWorkout(S, input, { now = Date.now(), unit: fallbackU
     convert: w => (unit === profileUnit ? w : Math.round((unit === 'lb' ? w * LB_TO_KG : w / LB_TO_KG) * 10) / 10),
   }
   const exercises = Array.isArray(input?.exercises) ? input.exercises : []
+  // IronWill (fork): the routine the session came from (the in-chat log page passes it), so the
+  // workout counts for that routine's progression and stats like one finished in the app.
+  const routine = input.routineId == null ? null : (S.routines || []).find(r => r?.id === input.routineId) || null
+  if (input.routineId != null && !routine) problems.push({ field: 'routineId', problem: 'no routine with this id: list_routines has them' })
   if (!exercises.length) problems.push({ field: 'exercises', problem: 'at least one exercise' })
   if (exercises.length > LOG_LIMITS.maxExercises) problems.push({ field: 'exercises', problem: `at most ${LOG_LIMITS.maxExercises}` })
 
@@ -314,7 +318,9 @@ export function buildLoggedWorkout(S, input, { now = Date.now(), unit: fallbackU
   // no muscle at all.
   const customs = [...(S.customEx || []), ...customEx]
   const workout = buildCompletedWorkout(
-    { id, d: date, start, name, bw: null, routineIds: [], note, entries },
+    { id, d: date, start, name, bw: null, routineIds: routine ? [routine.id] : [], note,
+      // Each entry the routine has carries its id, as a session started from the routine does.
+      entries: routine ? entries.map(e => ((routine.ex || []).some(c => c?.id === e.id) ? { ...e, rid: routine.id } : e)) : entries },
     { end, prs: [], snapshotFor: e => { const c = customs.find(x => x?.id === e.id); return c ? exerciseMuscleSnapshot(c) : null } },
   )
   // finish-workout's whitelist keeps `target`, which a timed hold and a dumbbell meaning need to

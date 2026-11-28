@@ -1,3 +1,19 @@
+# IronWill
+
+**IronWill is a modified version of [openGym](https://github.com/DuarteSantos8/openGym) by Duarte
+Santos**, licensed under the GNU AGPL v3 like the original. IronWill makes openGym chat-first: your
+own AI (ChatGPT or Claude) plans and reviews your training through openGym's MCP server, and a small
+app appears inside the conversation to log your sets. Changes by sigmablabs, 2026; see the git
+history for what changed. All credit for openGym itself goes to its author and contributors. If you
+want openGym as its author ships it, use the [original](https://github.com/DuarteSantos8/openGym).
+
+IronWill is non-commercial. The exercise stills and animations are licensed to openGym by Gym
+visual and are used here unmodified under the terms in [NOTICE.md](NOTICE.md).
+
+---
+
+*The original openGym README follows.*
+
 <div align="center">
 
 <p>

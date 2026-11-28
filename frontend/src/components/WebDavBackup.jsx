@@ -14,7 +14,7 @@ import Icon from './Icon.jsx'
    the name and password, a daily backup on this device, Back up now and Restore. The rules and
    the client are lib/webdav.js; the runs lib/webdav-run.js. */
 
-export const WEBDAV_DOCS = 'https://github.com/DuarteSantos8/openGym/blob/main/docs/WEBDAV_BACKUP.md'
+export const WEBDAV_DOCS = 'https://github.com/sigmablabs/openGym/blob/main/docs/WEBDAV_BACKUP.md'
 
 /** This device's WebDAV settings, with `foreign` while another account than the one active set them up. */
 export function useWebdavConfig() {
@@ -134,7 +134,7 @@ function WebDavManage({ cfg, close }) {
     let list
     try { list = await listBackups() } catch (e) { setBusy(false); toast(t(errorText(e))); return }
     setBusy(false)
-    if (!list.length) { toast(t('No openGym backups in that folder yet.')); return }
+    if (!list.length) { toast(t('No IronWill backups in that folder yet.')); return }
     useUI.getState().openSheet(c => <RestoreList list={list} close={c} />)
   }
   const forget = confirmForget

@@ -109,7 +109,8 @@ describe.each([['the last minute of November 2026', NOV], ['New Year\'s Day 2027
   it('no Christmas app icon to pick, no festive streak flame', () => {
     expect(offeredIcons(new Date(), 'default').map(v => v.id)).not.toContain('christmas')
     expect(pickerChoices({ advent: { year: 2025, opened: [] } }, 'flame').map(c => c.v)).not.toContain('flameHat')
-    expect(offeredIcons(new Date(), 'christmas').map(v => v.id)).toContain('christmas')   // one in use stays
+    // IronWill (fork): no Christmas app icon at all (openGym's is drawn around its own glyph).
+    expect(offeredIcons(new Date(), 'christmas').map(v => v.id)).not.toContain('christmas')
   })
 
   it('no way in to the calendar: openSeasonal, the chunk\'s own open() and its Home card all say no', async () => {
@@ -142,7 +143,7 @@ describe('1 December 2026, one minute past midnight', () => {
     act(() => host.querySelector('[aria-label="Christmas"]').click())
     expect(mocks.S.seasonal.christmas).toBe('auto')
     expect(searchSettings('christmas', guestWeb, s => s).length).toBeGreaterThan(0)
-    expect(offeredIcons(new Date(), 'default').map(v => v.id)).toContain('christmas')
+    expect(offeredIcons(new Date(), 'default').map(v => v.id)).not.toContain('christmas')   // IronWill (fork): no seasonal app icons
     expect(await openSeasonal('christmas', 'advent')).toBe(true)
     expect(mocks.sheets).toHaveLength(1)
   })

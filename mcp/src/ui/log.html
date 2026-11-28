@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IronWill · Log</title>
+<!-- IronWill's in-chat log page (MCP Apps, SEP-1865): shown inside ChatGPT or Claude by the
+     show_workout tool (mcp/src/ui-tools.js). It opens on the session preview_session computed,
+     keeps the sets on this device while you train, and saves the whole workout with log_workout
+     when you finish. No libraries and no network of its own: everything goes through the host's
+     bridge (window.parent, JSON-RPC over postMessage). The full app is one link away. -->
+<style>
+:root { --bg:#141414; --surface:#1f1f1f; --raised:#262626; --inset:#0f0f0f; --fg:#fff; --soft:#dcdcdc; --muted:#979797; --dim:#6a6a6a;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14); --acc:#3fd4a6; --on-acc:#0c0e12; --warn:#ef6f7b; color-scheme: dark; }
+:root[data-theme="light"] { --bg:#ffffff; --surface:#f4f4f5; --raised:#e9e9eb; --inset:#ffffff; --fg:#0c0e12; --soft:#2a2a2e; --muted:#6b6b70; --dim:#9a9aa0;
+  --line:rgba(0,0,0,.08); --line2:rgba(0,0,0,.14); --acc:#0e9f75; --on-acc:#fff; color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top .t { flex: 1; min-width: 0; }
+.top b { display: block; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.btn { height: 36px; padding: 0 16px; border-radius: 999px; font-weight: 600; font-size: 14px; }
+.btn.acc { background: var(--acc); color: var(--on-acc); }
+.btn.ghost { border: 1px solid var(--line2); color: var(--soft); }
+.btn[disabled] { opacity: .5; }
+.wrap { padding: 6px 14px 18px; }
+.ex { padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
+.ex:last-of-type { border-bottom: 0; }
+.ex h3 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.ex h3::first-letter { text-transform: uppercase; }
+.why { margin: 3px 0 8px; color: var(--muted); font-size: 12.5px; }
+.why b { color: var(--acc); font-weight: 600; }
+table { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+th { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: center; padding: 0 2px; }
+th:first-child, td:first-child { width: 34px; }
+th.tg { text-align: left; }
+td { padding: 0 2px; text-align: center; }
+td.tg { text-align: left; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.no { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--raised); font-weight: 600; font-size: 13px; }
+.no.w { color: #f2c46b; }
+td input { width: 100%; max-width: 76px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: var(--inset); text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; }
+td input::placeholder { color: var(--dim); }
+td input:focus { outline: none; border-color: var(--acc); }
+.tick { width: 36px; height: 36px; border-radius: 9px; background: var(--raised); display: inline-grid; place-items: center; }
+.tick svg { width: 18px; height: 18px; stroke: var(--muted); stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+tr.done .tick { background: var(--acc); }
+tr.done .tick svg { stroke: var(--on-acc); }
+tr.done td input { border-color: transparent; background: transparent; font-weight: 600; }
+.foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.foot a { color: var(--soft); }
+/* Rest countdown, in the next set's row where its target was: the page never changes height
+   during a workout (a height change makes the chat app re-lay-out the whole conversation). */
+.rp { display: none; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--acc); color: var(--on-acc); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+tr.resting td.tg .tgt { display: none; }
+tr.resting td.tg .rp { display: inline-flex; }
+.empty { padding: 28px 18px; text-align: center; color: var(--muted); }
+.empty b { display: block; color: var(--fg); font-size: 17px; margin-bottom: 6px; }
+.msg { margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--soft); font-size: 13px; }
+.msg.err { color: var(--warn); }
+.donecard { margin: 14px; padding: 18px; border-radius: 16px; background: var(--surface); text-align: center; }
+.donecard b { display: block; font-size: 19px; margin-bottom: 4px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.stats div { background: var(--inset); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; }
+.stats strong { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+</style>
+</head>
+<body>
+<div id="app"><div class="empty"><b>Loading your workout…</b></div></div>
+<script>
+'use strict';
+/* ---- The host bridge: MCP Apps over postMessage (protocol 2026-01-26). ---- */
+let lastH = 0, sizeQ = 0;
+const Host = (() => {
+  let id = 0; const pending = new Map(); const handlers = {};
+  const send = m => window.parent.postMessage(m, '*');
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent) return;
+    const m = e.data; if (!m || m.jsonrpc !== '2.0') return;
+    if (m.id != null && pending.has(m.id) && !m.method) {
+      const p = pending.get(m.id); pending.delete(m.id);
+      m.error ? p.reject(Object.assign(new Error(m.error.message || 'host error'), { code: m.error.code })) : p.resolve(m.result);
+    } else if (m.method) {
+      if (m.id != null) send({ jsonrpc: '2.0', id: m.id, result: {} }); // e.g. ui/resource-teardown
+      (handlers[m.method] || (() => {}))(m.params || {});
+    }
+  });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const n = ++id; pending.set(n, { resolve, reject }); send({ jsonrpc: '2.0', id: n, method, params });
+    setTimeout(() => { if (pending.has(n)) { pending.delete(n); reject(new Error('The chat app did not answer.')); } }, 60000);
+  });
+  const notify = (method, params) => send({ jsonrpc: '2.0', method, params });
+  return {
+    on: (m, fn) => { handlers[m] = fn; },
+    async init() {
+      const r = await request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'IronWill log', version: '1.0.0' }, appCapabilities: {} });
+      notify('ui/notifications/initialized', {});
+      return r || {};
+    },
+    async call(name, args) {
+      const r = await request('tools/call', { name, arguments: args || {} });
+      const text = (r && r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+      if (r && r.isError) throw new Error(text || 'The tool failed.');
+      if (r && r.structuredContent) return r.structuredContent;
+      try { return JSON.parse(text); } catch { return text; }
+    },
+    message: text => request('ui/message', { role: 'user', content: [{ type: 'text', text }] }).catch(() => {}),
+    // Facts for the model's next turn, without posting anything (hosts without it just skip it).
+    context: text => request('ui/update-model-context', { content: [{ type: 'text', text }] }).catch(() => {}),
+    openLink: url => request('ui/open-link', { url }).catch(() => { window.open(url, '_blank', 'noopener'); }),
+    fullscreen: () => request('ui/request-display-mode', { mode: 'fullscreen' }).catch(() => {}),
+    // Each size-changed makes the host re-lay-out the conversation: send one per task, and only
+    // when the height actually changed.
+    size() {
+      if (sizeQ) return;
+      sizeQ = setTimeout(() => {
+        sizeQ = 0;
+        const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+        if (h !== lastH) { lastH = h; notify('ui/notifications/size-changed', { height: h }); }
+      }, 0);
+    },
+  };
+})();
+
+/* ---- State: the session from preview_session, plus what was logged here. ---- */
+let S = null;          // { plan, sets: [[{w,r,sec,done,warm}]], start, finished, saved }
+let appUrl = '';
+let restEnd = 0, restTimer = 0;
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+const key = p => 'ironwill.log.' + (p.date || '') + '.' + (p.routine_id || '');
+const keep = () => { try { if (S) localStorage.setItem(key(S.plan), JSON.stringify(S)); } catch {} };
+/** A change made here: kept on this device, and sent to the server shortly after. */
+const save = () => { if (S && !S.saved) { S.dirty = true; pushSoon(); } keep(); };
+
+/* ---- Draft sync: the workout in progress continues on another device ----
+   The sets go to the server (save_log_draft) a second after each change; a newer draft is fetched
+   when the page opens and whenever it is shown again. Newest wins by the server's clock; changes
+   not yet sent here are sent first, never overwritten. */
+let pushTimer = 0;
+const draftArgs = () => ({ date: S.plan.date, routine_id: S.plan.routine_id });
+function pushSoon() { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1000); }
+async function push() {
+  if (!S || S.saved || !S.plan.routine_id || !S.dirty) return;
+  const sets = S.sets.map(ex => ex.map(x => ({ w: x.w ?? null, r: x.r ?? null, sec: x.sec ?? null, done: !!x.done })));
+  try {
+    const r = await Host.call('save_log_draft', { ...draftArgs(), start: S.start || 0, sets });
+    if (r && r.saved) { S.syncedAt = r.updated; S.dirty = false; keep(); }
+  } catch { /* offline or not allowed: the sets stay on this device, sent with the next change */ }
+}
+async function pull() {
+  if (!S || S.saved || !S.plan.routine_id) return;
+  if (S.dirty) return push();
+  try {
+    const r = await Host.call('get_log_draft', draftArgs());
+    const d = r && r.draft;
+    if (!d || !(d.updated > (S.syncedAt || 0)) || S.dirty || S.saved) return;
+    // The other device's numbers on this plan's rows; targets and warm-ups stay the plan's own.
+    S.sets = S.sets.map((ex, i) => ex.map((x, j) => { const o = d.sets?.[i]?.[j]; return o ? { ...x, w: o.w ?? null, r: o.r ?? null, sec: o.sec ?? null, done: !!o.done } : x; }));
+    if (d.start) S.start = d.start;
+    S.syncedAt = d.updated; keep(); render();
+  } catch { /* keep what is here */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
+const load = p => { try { const x = JSON.parse(localStorage.getItem(key(p)) || 'null'); return x && x.plan && x.plan.routine_id === p.routine_id ? x : null; } catch { return null; } };
+const clock = ms => { const s = Math.max(0, Math.round(ms / 1000)), m = Math.floor(s / 60); return m >= 60 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') : m + ':' + String(s % 60).padStart(2, '0'); };
+
+function open(plan) {
+  clearTimeout(pushTimer);
+  if (!plan || plan.rest_day || !plan.exercises?.length) { S = null; render(); return; }
+  const kept = load(plan);
+  S = kept && !kept.saved ? { ...kept, plan } : {
+    plan, start: 0, finished: false, saved: false,
+    sets: plan.exercises.map(e => e.opening_sets.map(s => ({ warm: s.phase === 'warmup', tw: s.w, tr: s.r, tsec: s.sec, w: null, r: null, sec: null, done: false }))),
+  };
+  render();
+  pull();
+}
+
+function whyLine(e) {
+  const why = e.prescription?.why || (e.differs_from_plan ? e.weight_source_text : '');
+  return why ? `<p class="why">${e.changed?.length ? '<b>↑ </b>' : ''}${esc(why)}</p>` : '';
+}
+
+function render() {
+  const app = $('#app');
+  if (!S) {
+    app.innerHTML = `<div class="empty"><b>No workout today</b>It's a rest day in your plan. Ask your coach in this chat to plan one.${appUrl ? `<br><br><button class="btn ghost" data-act="app">Open the full app</button>` : ''}</div>`;
+    return Host.size();
+  }
+  const p = S.plan, unit = p.unit || 'kg';
+  if (S.saved) {
+    const work = S.sets.flat().filter(s => s.done && !s.warm);
+    const vol = work.reduce((a, s) => a + (s.w || 0) * (s.r || 0), 0);
+    app.innerHTML = `<div class="donecard"><b>Workout saved</b><span style="color:var(--muted)">${esc(p.routine_name)} · in your history</span>
+      <div class="stats"><div><strong>${clock((S.end || Date.now()) - (S.start || Date.now()))}</strong><span>Time</span></div><div><strong>${work.length}</strong><span>Sets</span></div><div><strong>${Math.round(vol).toLocaleString()}</strong><span>${esc(unit)}</span></div></div></div>
+      <div class="foot"><span>Your coach is reviewing it in the chat.</span>${appUrl ? '<a href="#" data-act="app">Open the full app</a>' : ''}</div>`;
+    return Host.size();
+  }
+  const started = !!S.start;
+  app.innerHTML = `<div class="top"><div class="t"><b>${esc(p.routine_name)}</b><small>${started ? `<span id="el">${clock(Date.now() - S.start)}</span>` : esc(p.date)}</small></div>
+      ${started ? '<button class="btn acc" data-act="finish">Finish</button>' : '<button class="btn acc" data-act="start">Start</button>'}</div>
+    ${S.error ? `<p class="msg err">${esc(S.error)}</p>` : ''}
+    <div class="wrap">${p.exercises.map((e, i) => exHtml(e, i, unit)).join('')}</div>
+    <div class="foot"><span>Sets stay on this device until you finish.</span>${appUrl ? '<a href="#" data-act="app">Open the full app</a>' : ''}</div>`;
+  paintRest();
+  tickRest();
+  Host.size();
+}
+
+function exHtml(e, i, unit) {
+  const mode = e.mode;
+  const head = mode === 'time' ? '<th>Sec</th>' : mode === 'cardio' ? '<th>Min</th>' : `<th>${esc(unit)}</th><th>Reps</th>`;
+  let n = 0;
+  const rows = S.sets[i].map((s, j) => {
+    const label = s.warm ? 'W' : String(++n);
+    const target = mode === 'time' ? `${s.tsec}s` : mode === 'cardio' ? `${s.tsec || ''}` : `${s.tw ? s.tw + ' × ' : ''}${s.tr || ''}`;
+    const cells = mode === 'time'
+      ? `<td><input inputmode="numeric" data-f="sec" data-i="${i}" data-j="${j}" placeholder="${s.tsec || ''}" value="${s.sec ?? ''}"></td>`
+      : mode === 'cardio' ? `<td><input inputmode="numeric" data-f="sec" data-i="${i}" data-j="${j}" placeholder="" value="${s.sec ?? ''}"></td>`
+      : `<td><input inputmode="decimal" data-f="w" data-i="${i}" data-j="${j}" placeholder="${s.tw ? s.tw : e.needs_weight ? esc(unit) : 'BW'}" value="${s.w ?? ''}"></td>
+         <td><input inputmode="numeric" data-f="r" data-i="${i}" data-j="${j}" placeholder="${s.tr || ''}" value="${s.r ?? ''}"></td>`;
+    return `<tr id="r${i}-${j}" class="${s.done ? 'done' : ''}"><td><span class="no ${s.warm ? 'w' : ''}">${label}</span></td><td class="tg"><span class="tgt">${esc(target)}</span></td>${cells}
+      <td><button class="tick" data-act="tick" data-i="${i}" data-j="${j}" aria-label="Done"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></td></tr>`;
+  }).join('');
+  return `<div class="ex"><h3>${esc(e.name)}</h3>${whyLine(e)}<table><thead><tr><th>Set</th><th class="tg">Target</th>${head}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---- Rest timer: counts down in the row of the next set to do ---- */
+let restAt = null;
+const rowEl = (i, j) => document.getElementById(`r${i}-${j}`);
+function nextOpen(i, j) {
+  for (let a = i; a < S.sets.length; a++)
+    for (let b = a === i ? j + 1 : 0; b < S.sets[a].length; b++) if (!S.sets[a][b].done) return [a, b];
+  return null;
+}
+function startRest(sec, i, j) { restEnd = Date.now() + sec * 1000; restAt = nextOpen(i, j); paintRest(); tickRest(); }
+// One countdown pill, moved into the resting row (not one per row: a smaller page scrolls better).
+const pill = (() => { const b = document.createElement('button'); b.className = 'rp'; b.dataset.act = 'rest0'; b.setAttribute('aria-label', 'Rest. Tap to skip');
+  b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></svg><span class="rt"></span>'; return b; })();
+function paintRest() {
+  document.querySelectorAll('tr.resting').forEach(tr => tr.classList.remove('resting'));
+  const tr = restAt && restEnd > Date.now() && rowEl(restAt[0], restAt[1]);
+  if (tr && !S.sets[restAt[0]][restAt[1]].done) { tr.classList.add('resting'); tr.querySelector('td.tg').append(pill); }
+  else pill.remove();
+}
+function tickRest() {
+  clearTimeout(restTimer);
+  const left = restEnd - Date.now(), tr = document.querySelector('tr.resting');
+  if (tr) { if (left > 0) tr.querySelector('.rt').textContent = clock(left); else { restEnd = 0; restAt = null; tr.classList.remove('resting'); pill.remove(); } }
+  const e = $('#el'); if (e && S?.start) e.textContent = clock(Date.now() - S.start);
+  if (S && !S.saved) restTimer = setTimeout(tickRest, 1000);
+}
+/** One row from the state, without touching the rest of the page (or the field being typed in). */
+function paintRow(i, j) {
+  const tr = rowEl(i, j), s = S.sets[i][j]; if (!tr) return;
+  tr.classList.toggle('done', !!s.done);
+  tr.querySelectorAll('input').forEach(inp => { if (document.activeElement !== inp) inp.value = s[inp.dataset.f] ?? ''; });
+}
+
+/* ---- Actions ---- */
+document.addEventListener('input', ev => {
+  const t = ev.target; if (!t.dataset.f || !S) return;
+  const s = S.sets[+t.dataset.i][+t.dataset.j]; s[t.dataset.f] = num(t.value); save();
+});
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  ev.preventDefault();
+  const act = b.dataset.act;
+  if (act === 'app') return Host.openLink(appUrl);
+  if (act === 'rest0') { restEnd = 0; restAt = null; paintRest(); return tickRest(); }
+  if (!S) return;
+  if (act === 'start') { S.start = Date.now(); save(); render(); return; }
+  if (act === 'tick') {
+    const i = +b.dataset.i, j = +b.dataset.j, s = S.sets[i][j], e = S.plan.exercises[i];
+    // Only the first tick (Start becomes Finish) or clearing a message changes more than this row.
+    const whole = !S.start || !!S.error;
+    if (!s.done) {
+      // A blank cell takes its target (the placeholder), like the full app.
+      if (e.mode === 'reps') {
+        if (s.w == null) s.w = s.tw || (e.needs_weight ? null : 0);
+        if (s.r == null) s.r = s.tr || null;
+        // A loaded lift with no weight typed and no target: ask, rather than save 0 kg.
+        if (e.needs_weight && !(s.w > 0)) { s.w = null; S.error = `Enter the weight for ${e.name} first.`; return render(); }
+        if (!s.r) { S.error = 'Enter the reps first.'; return render(); }
+      }
+      else if (s.sec == null) s.sec = s.tsec || null;
+      if (!S.start) S.start = Date.now();
+      s.done = true; S.error = '';
+      if (!s.warm) startRest(e.rest_sec || 120, i, j);
+    } else s.done = false;
+    save();
+    if (whole) render(); else { paintRow(i, j); paintRest(); }
+    return;
+  }
+  if (act === 'finish') return finish();
+});
+
+/** The finished workout as the coach should read it: each set against its target, skipped sets named. */
+function resultsText() {
+  const p = S.plan, unit = p.unit || 'kg';
+  const set = (x, e) => e.mode === 'time' ? `${x.sec}s` : e.mode === 'cardio' ? `${x.sec} min` : `${x.w ? x.w + ' ' + unit + ' × ' : ''}${x.r}`;
+  const tgt = (x, e) => e.mode === 'time' ? `${x.tsec}s` : e.mode === 'cardio' ? '' : `${x.tw ? x.tw + ' × ' : ''}${x.tr || ''}`;
+  const lines = p.exercises.map((e, i) => {
+    const rows = S.sets[i], done = rows.filter(x => x.done && !x.warm), left = rows.filter(x => !x.done && !x.warm).length;
+    if (!done.length) return `- ${e.name}: skipped`;
+    const t = tgt(rows.find(x => !x.warm) || rows[0], e);
+    return `- ${e.name}: ${done.map(x => set(x, e)).join(', ')}${t ? ` (target ${t} per set)` : ''}${left ? `; ${left} set${left > 1 ? 's' : ''} not done` : ''}`;
+  });
+  const min = Math.max(1, Math.round(((S.end || Date.now()) - (S.start || Date.now())) / 60000));
+  return [`IronWill log page: "${p.routine_name}" on ${p.date} is saved (${min} min). Results, working sets only:`, ...lines].join('\n');
+}
+
+async function finish() {
+  const p = S.plan;
+  const exercises = p.exercises.map((e, i) => ({
+    exercise: e.id,
+    sets: S.sets[i].filter(s => s.done).map(s => e.mode === 'time' ? { seconds: s.sec || s.tsec, ...(s.warm ? { warmup: true } : {}) }
+      : e.mode === 'cardio' ? { minutes: s.sec || s.tsec || 1 }
+      : { reps: s.r, ...(s.w ? { weight: s.w } : {}), ...(s.warm ? { warmup: true } : {}) }),
+  })).filter(x => x.sets.length);
+  if (!exercises.length) { S.error = 'Tick at least one set first.'; return render(); }
+  // No confirm(): hosts may block dialogs in their sandbox. A second tap confirms instead.
+  const left = S.sets.flat().filter(s => !s.done && !s.warm).length;
+  if (left && !S.confirming) { S.confirming = true; S.error = `${left} set${left > 1 ? 's' : ''} not ticked will be left out. Tap Finish again to save.`; return render(); }
+  S.confirming = false;
+  // No start time: the server takes a workout logged today as "ended now" and counts the start back
+  // from the length. A start rounded to the minute plus a rounded length could land a few seconds
+  // in the future, which the server refuses (about 1 save in 8, and every one under a minute), and
+  // a start in this device's time zone would be read in the server's.
+  const args = { date: p.date, ...(p.routine_id ? { routine_id: p.routine_id } : {}), duration_min: Math.max(1, Math.round((Date.now() - (S.start || Date.now())) / 60000)),
+    name: p.routine_name, unit: p.unit, exercises };
+  const btn = $('[data-act="finish"]'); if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+  try {
+    const r = await Host.call('log_workout', args);
+    // Only the server's own answer counts as saved: a chat app that cannot run the call may still
+    // answer without an error (seen in a phone app), and that must not read as "Workout saved".
+    if (!(r && typeof r === 'object' && (r.logged === true || r.duplicate === true))) {
+      const raw = typeof r === 'string' ? r : JSON.stringify(r);
+      throw new Error('the chat app did not confirm the save' + (raw ? ' (it answered: ' + String(raw).slice(0, 160) + ')' : '') + '.');
+    }
+    S.saved = true; S.end = Date.now(); S.error = ''; keep(); render();
+    if (p.routine_id) Host.call('save_log_draft', { ...draftArgs(), clear: true }).catch(() => {});
+    // The results first, as context: the review needs no lookup. Then the message that asks for it.
+    await Host.context(resultsText());
+    Host.message(`I just finished "${p.routine_name}" in IronWill. Please review it.`);
+  } catch (e) {
+    S.error = 'Not saved: ' + (e.message || e) + ' Your sets are kept here; try again.'; render();
+  }
+}
+
+/* ---- Boot ---- */
+Host.on('ui/notifications/tool-result', r => {
+  const plan = r.structuredContent || (() => { try { return JSON.parse((r.content || []).find(c => c.type === 'text')?.text || ''); } catch { return null; } })();
+  if (plan && plan.app_url) appUrl = plan.app_url;
+  open(plan && plan.preview ? Object.assign(plan.preview, { app_url: plan.app_url }) : plan);
+});
+Host.on('ui/notifications/host-context-changed', c => { if (c.theme) document.documentElement.dataset.theme = c.theme; });
+new ResizeObserver(() => Host.size()).observe(document.body);
+Host.init().then(r => { const th = r.hostContext?.theme; if (th) document.documentElement.dataset.theme = th; }).catch(() => {
+  $('#app').innerHTML = '<div class="empty"><b>Open this in ChatGPT or Claude</b>This log page runs inside your AI chat.</div>';
+});
+</script>
+</body>
+</html>

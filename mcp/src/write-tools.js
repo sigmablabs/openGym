@@ -1,5 +1,5 @@
 /* The write tool. log_workout files a session the user describes ("dumbbell curls, 12 kg,
-   12/12/10, last set to failure") into their history, through their own openGym server
+   12/12/10, last set to failure") into their history, through their own IronWill server
    (api-client.js), as if it had been logged on the phone: every device shows it within the
    half minute they poll the revision.
 
@@ -47,6 +47,7 @@ const inputOf = p => ({
   date: p.date,
   start: p.start,
   durationMin: p.duration_min,
+  routineId: p.routine_id,
   name: p.name,
   note: p.note,
   unit: p.unit,
@@ -126,7 +127,7 @@ const setSchema = z.object({
 export const logWorkout = {
   name: 'log_workout',
   description: [
-    'Log a workout the user describes into their openGym history (it syncs to all their devices). Turn what they said into exercises and one entry per set:',
+    'Log a workout the user describes into their IronWill history (it syncs to all their devices). Turn what they said into exercises and one entry per set:',
     '"curls, 12 kg, 12/12/10" is three sets of {reps, weight: 12}; "3 sets of 12, except the last was 10" is 12, 12, 10.',
     'Ask instead of assuming when the weight, the number of sets or the reps are unclear.',
     'Exercises are matched against the user\'s library by name or id. A common name resolves to the library\'s default variant ("shoulder press" is the barbell one): when the reply\'s `name` differs from `you_said` and the variant matters (dumbbell vs barbell, machine vs cable), confirm with the user, or pass an id. If a name matches several exercises, or none, nothing is saved and `problems` lists candidates: ask the user which one, then call again with its id.',
@@ -138,6 +139,7 @@ export const logWorkout = {
   schema: {
     date: isoDate().optional().describe('YYYY-MM-DD the session was done; defaults to today. Not in the future.'),
     start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24 h').optional().describe('Start time HH:MM, if the user said it. Without it a session logged today ends now; one in the past starts at 18:00.'),
+    routine_id: z.string().min(1).optional().describe('The routine this session came from (preview_session\'s routine_id), so it counts for that routine\'s progression. Leave out for a session that was not a routine.'),
     duration_min: z.number().min(1).max(LOG_LIMITS.maxDurationMin).optional().describe('How long the session took, in minutes, if known.'),
     name: z.string().max(80).optional().describe('A name for the session, e.g. "Arms" or "Push day". Defaults to "Workout".'),
     note: z.string().max(500).optional().describe('A note on the whole session.'),
@@ -168,7 +170,7 @@ export const logWorkout = {
     const me = await apiFetch(cfg, paths.me, opts)
     const uid = me.body?.user?.id
     // A guard that cannot read whose token this is refuses rather than steps aside.
-    if (typeof uid !== 'string' || !uid) throw fail('EAPI', `the openGym server did not say which profile the token belongs to (GET ${paths.me}); nothing was saved`)
+    if (typeof uid !== 'string' || !uid) throw fail('EAPI', `the IronWill server did not say which profile the token belongs to (GET ${paths.me}); nothing was saved`)
     const local = localUid()
     if (local && local !== uid) {
       // The ids go to the operator on stderr, not into the model's context (state.js ambiguousUid).
@@ -183,7 +185,7 @@ export const logWorkout = {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const doc = got.body?.state
       if (!doc || typeof doc !== 'object') {
-        throw fail('ENOSTATE', 'this profile has no synced data on the server yet: open openGym and sign in on a device once, then try again')
+        throw fail('ENOSTATE', 'this profile has no synced data on the server yet: open IronWill and sign in on a device once, then try again')
       }
       // The document exactly as the server sent it, plus the workout: anything else in the PUT —
       // a default filled in here — would be stamped as an edit made now and land on every device.
@@ -231,7 +233,7 @@ export const logWorkout = {
       // so the workout is built again on top of that one. A 409 without one (a proxy's page) is
       // not something to build on.
       if (!put.body?.state || typeof put.body.state !== 'object' || typeof put.body.rev !== 'number') {
-        throw fail('EAPI', 'the openGym server answered 409 without the current profile; nothing was saved')
+        throw fail('EAPI', 'the IronWill server answered 409 without the current profile; nothing was saved')
       }
       got = { status: 200, body: { state: put.body.state, rev: put.body.rev } }
     }

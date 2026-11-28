@@ -1,3 +1,11 @@
+# IronWill
+
+IronWill is a modified version of openGym (https://github.com/DuarteSantos8/openGym), Copyright (C)
+2026 Duarte Santos, licensed under the GNU AGPL v3. Modifications Copyright (C) 2026 sigmablabs,
+under the same licence. IronWill is a non-commercial fork: it keeps the Gym visual exercise media
+unmodified at 180 px with the notice below, never charges for the app, and never passes the media
+to an AI system. The notices below are openGym's and apply unchanged.
+
 # Third-party notices
 
 openGym — Copyright (C) 2026 Duarte Santos.

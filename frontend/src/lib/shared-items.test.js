@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest'
 import { ownItems, applyImport, importedRefs, originOf, browseTypes, cardLine, bylineOf, originLine, hasCopy, newerThanCopy } from './shared-items.js'
 import { libraryOf, libraryOn, sharedError, LIBRARY_CONSENT } from './shared-api.js'

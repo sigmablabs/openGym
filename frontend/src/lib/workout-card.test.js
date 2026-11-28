@@ -240,8 +240,8 @@ describe('cardPalette', () => {
     expect(light).toMatchObject({ bg: '#f2f2f7', surface: '#ffffff', label: '#000000', acc: '#30d158' })
     expect(light.accText).not.toBe('#30d158')
     expect(parseColor(light.accText)[1]).toBeLessThan(parseColor('#30d158')[1])
-    // no usable accent: the brand's green (1.4.5)
-    expect(cardPalette('dark', 'nonsense').acc).toBe('#a3e635')
+    // no usable accent: the brand's green (IronWill's mint; upstream 1.4.5 had lime)
+    expect(cardPalette('dark', 'nonsense').acc).toBe('#3fd4a6')
   })
   it('accent text on light paper reads at 4.5:1, also for the brand’s light green', () => {
     const ratio = (a, b) => {

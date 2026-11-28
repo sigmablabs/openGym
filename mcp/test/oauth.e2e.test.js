@@ -1,7 +1,7 @@
 // The connector sign-in end to end, the way Claude and ChatGPT run it (sub-connect-146): the
 // official MCP SDK client, with no token at all, gets the 401, follows its resource_metadata
 // pointer, reads the authorization server's metadata, registers itself, sends the "browser" to
-// openGym's consent page, gets the code back and trades it, then calls a tool. Later its access
+// IronWill's consent page, gets the code back and trades it, then calls a tool. Later its access
 // token goes stale and the SDK renews it with the refresh token on its own.
 //
 // One small proxy plays the web container: /mcp to the mcp handler, everything else to the real
@@ -91,7 +91,7 @@ describe.skipIf(!HAVE_API)('the connector sign-in with the official MCP client',
     const url = new URL(origin + '/mcp')
     const first = new StreamableHTTPClientTransport(url, { authProvider: me })
     await expect(new Client({ name: 'Claude', version: '1' }).connect(first)).rejects.toThrow(UnauthorizedError)
-    // It registered itself and wants the browser at openGym's authorize address, with PKCE,
+    // It registered itself and wants the browser at IronWill's authorize address, with PKCE,
     // the resource it is signing in to and offline_access for a refresh token.
     expect(me.s.client.client_id).toMatch(/^ogc_/)
     const az = me.s.authUrl
@@ -107,7 +107,7 @@ describe.skipIf(!HAVE_API)('the connector sign-in with the official MCP client',
     const consent = { Cookie: cookie(), 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' }
     const asked = await (await fetch(origin + '/api/oauth/request?id=' + id, { headers: consent })).json()
     expect(asked.assistant).toBe('claude')
-    expect(asked.scopes).toMatchObject({ workouts: 'view', plans: 'apply', bodyweight: 'view' })
+    expect(asked.scopes).toMatchObject({ workouts: 'apply', plans: 'apply', bodyweight: 'view' })
     const ok = await (await fetch(origin + '/api/oauth/approve', { method: 'POST', headers: consent, body: JSON.stringify({ id, scopes: asked.scopes, days: 0 }) })).json()
     const back = new URL(ok.redirect)
     expect(back.origin + back.pathname).toBe(REDIRECT)

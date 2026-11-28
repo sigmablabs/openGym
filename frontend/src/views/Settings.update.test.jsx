@@ -91,7 +91,7 @@ const mount = async () => {
   await act(async () => { root.render(<Settings page="about" />) })
   await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve() })
 }
-const updateRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Update to openGym v9.9.9'))
+const updateRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Update to IronWill v9.9.9'))
 const checkRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Check for updates'))
 const webRow = () => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes('Get the Android app'))
 
@@ -198,29 +198,29 @@ describe('Settings → About: which APK this is', () => {
 // registered charity, so the Play build has no coffee links, only its own rating row.
 describe('Settings: support links', () => {
   const row = text => [...host.querySelectorAll('.lrow')].find(r => r.textContent.includes(text))
-  it('the APK keeps the donation links and has no Play rating row', async () => {
+  // IronWill (fork): a "Built on openGym" credit on every build — the openGym link, plus Buy me a coffee
+  // and GitHub Sponsors for its author outside Google Play — and no store-rating rows.
+  it('the APK credits openGym with its support links and has no rating row', async () => {
     mocks.MOBILE = true
     mocks.android = true
     await mount()
     expect(row('Buy me a coffee')).toBeTruthy()
-    expect(row('Ko-fi')).toBeTruthy()
     expect(row('GitHub Sponsors')).toBeTruthy()
-    expect(row('Rate openGym on Google Play')).toBeUndefined()
+    expect(row('Rate IronWill on Google Play')).toBeUndefined()
   })
-  it('the Google Play build shows only the rating row', async () => {
+  it('the Google Play build keeps the openGym credit, without donation links or a rating row', async () => {
     mocks.MOBILE = true
     mocks.android = true
     mocks.channel = 'play'
     await mount()
+    expect(row('github.com/DuarteSantos8/openGym')).toBeTruthy()
     expect(row('Buy me a coffee')).toBeUndefined()
-    expect(row('Ko-fi')).toBeUndefined()
     expect(row('GitHub Sponsors')).toBeUndefined()
-    expect(row('Rate openGym on Google Play')).toBeTruthy()
-    expect(host.textContent).not.toContain('A coffee keeps it that way')
+    expect(row('Rate IronWill on Google Play')).toBeUndefined()
   })
   it('the web keeps the donation links', async () => {
     await mount()
     expect(row('Buy me a coffee')).toBeTruthy()
-    expect(row('Rate openGym on Google Play')).toBeUndefined()
+    expect(row('Rate IronWill on Google Play')).toBeUndefined()
   })
 })

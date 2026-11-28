@@ -78,28 +78,16 @@ describe('App icon row', () => {
     expect(m.toast).not.toHaveBeenCalled()
   })
 
-  it.each(['android', 'ios'])('offers the seasonal icons last, Halloween then Christmas, all year (%s)', async platform => {
+  // IronWill (fork): openGym's Halloween and Christmas icons are drawn around its own glyph, so
+  // they are not offered, on any date.
+  it.each(['android', 'ios'])('offers no seasonal icons (%s)', async platform => {
     globalThis.Capacitor = { getPlatform: () => platform }
     m.later = platform === 'android'
+    vi.setSystemTime(new Date(2026, 11, 24, 12, 0))
     await mount()
-    expect(buttons().slice(-2).map(b => b.getAttribute('aria-label'))).toEqual(['Halloween', 'Christmas'])
-    await tap('Halloween')
-    expect(m.calls).toEqual([{ name: 'halloween' }])
-    expect(chosen()).toEqual(['Halloween'])
-    await tap('Christmas')
-    expect(m.calls.at(-1)).toEqual({ name: 'christmas' })
-    expect(chosen()).toEqual(['Christmas'])
-  })
-
-  it('before 1 December 2026 the Christmas icon is not offered, unless it is the one in use', async () => {
-    vi.setSystemTime(new Date(2026, 10, 30, 23, 59))
-    await mount()
-    expect(buttons().map(b => b.getAttribute('aria-label'))).not.toContain('Christmas')
-    expect(buttons().at(-1).getAttribute('aria-label')).toBe('Halloween')
-    act(() => root.unmount()); root = createRoot(host)
-    m.state.name = 'christmas'
-    await mount()
-    expect(chosen()).toEqual(['Christmas'])
+    const labels = buttons().map(b => b.getAttribute('aria-label'))
+    expect(labels).not.toContain('Halloween')
+    expect(labels).not.toContain('Christmas')
   })
 
   it('a tap on the icon in use asks the phone nothing', async () => {

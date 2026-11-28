@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 // The trainer dashboard's pure helpers: who shows first, flags and changes in words, how an
 // assignment will land, whether the dashboard shows at all. And the server's trainer write
 // (api/trainers/ops.js) merging on a member's device like any second device's change, `_by` and all.
