@@ -290,10 +290,9 @@ document.addEventListener('click', ev => {
     if (!s.done) {
       // A blank cell takes its target (the placeholder), like the full app.
       if (e.mode === 'reps') {
-        if (s.w == null) s.w = s.tw || (e.needs_weight ? null : 0);
+        // As the full app does: ticking never asks for a weight, and a blank one is saved as 0.
+        if (s.w == null) s.w = s.tw || 0;
         if (s.r == null) s.r = s.tr || null;
-        // A loaded lift with no weight typed and no target: ask, rather than save 0 kg.
-        if (e.needs_weight && !(s.w > 0)) { s.w = null; S.error = `Enter the weight for ${e.name} first.`; return render(); }
         if (!s.r) { S.error = 'Enter the reps first.'; return render(); }
       }
       else if (s.sec == null) s.sec = s.tsec || null;

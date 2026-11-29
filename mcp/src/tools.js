@@ -620,8 +620,9 @@ export const previewSession = {
         id: cfg.id,
         name: ex.n,
         mode,
-        // IronWill (fork): a barbell, dumbbell, cable or machine lift needs a weight; the log page
-        // will not tick its set without one (a blank was saved as 0 kg).
+        // IronWill (fork): a barbell, dumbbell, cable or machine lift has a load to enter; the log
+        // page shows the unit rather than "BW" in its empty weight cell. Ticking is not blocked
+        // (as in the full app, a blank is saved as 0).
         needs_weight: mode === 'reps' && !cfg.bw && isLoadedEq(cfg.id),
         policy: plan.policy,
         policy_name: policyName(plan.policy),
