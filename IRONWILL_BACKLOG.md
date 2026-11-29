@@ -3,6 +3,40 @@
 Work planned for the IronWill fork. Upstream openGym's own plans are in [ROADMAP.md](ROADMAP.md);
 this file is ours, kept apart so pulling upstream never conflicts with it.
 
+## Coaching quality: better programmes, better results
+
+IronWill doesn't control the model: users bring their own ChatGPT or Claude, trainers bring their
+judgment. Programme quality has to come from what IronWill gives the AI (stored facts, rules,
+checks, signals), so it holds whichever model is used. In order:
+
+1. **Athlete profile (next).** Goal, experience, height and weight, injuries and limits, days
+   available, equipment, preferences, stored in IronWill instead of chat memory. Every chat, AI
+   and trainer starts from the same facts. Tools to read and update it; the coach instructions
+   ask for missing facts once and save them. About 1–2 days.
+2. **Programme checker (next).** A `check_program` tool the AI runs before saving a plan (and
+   trainers can run too): weekly sets per muscle, push/pull and quad/hinge balance, frequency,
+   loads and exercises that fit the profile's experience, recovery between hard days, injuries
+   and equipment. It returns problems to fix, not a score. About 2–3 days.
+3. **Training signals (next).** Optional reps in reserve per set (one tap on the log page);
+   stall detection per lift from the e1RM trend (no progress in 3 sessions → deload or swap);
+   adherence (planned vs done, missed sessions, skipped sets); an optional readiness check-in
+   (sleep, soreness). Reviews and progression use them to say why and what changes. About 2 days.
+4. **Programmes in blocks.** 4–6 week blocks with a planned deload; at the end the AI reviews
+   the block against the profile's goal and drafts the next one.
+5. **Trainer copilot.** A weekly digest per trainer: who stalled, skipped, set records or
+   reported pain, each with a drafted suggestion the trainer approves and the member accepts
+   (the existing trainer-suggestion flow). Builds on 3.
+6. **Gym equipment.** A gym lists its machines; plans and swaps use only what's there.
+7. **Coach quality tests.** Fixed scenarios (beginner, shoulder injury, plateau, 2 days a week)
+   run against ChatGPT and Claude with our instructions, scored by `check_program`, to catch
+   regressions when instructions or models change.
+8. **Learning what works (later, with consent).** Anonymised outcomes across users: which
+   progressions and blocks raise strength or muscle for which lifters. Needs volume first, and
+   the analytics-export approach in "Scaling the storage" below.
+
+Related: the landing page demo (a 70 kg beginner given an intermediate Push/Pull/Legs plan at
+77.5 kg bench) shows what 1 and 2 prevent.
+
 ## Scaling the storage
 
 **Status:** not needed yet. One small VPS with today's JSON files is comfortable up to a few
