@@ -1,0 +1,22 @@
+# IronWill production on one Lightsail server (contrib/lightsail/README.md).
+# Used together with the upstream file, from the repository root:
+#   docker compose -f docker-compose.yml -f contrib/lightsail/compose.ironwill.yml up -d --build
+# Differences from upstream: images are built from this fork (never pulled from upstream's
+# registry), the MCP server is on and keeps the log page drafts under data/, and the web
+# container listens on the loopback only, because cloudflared on the host is the only way in.
+services:
+  api:
+    image: ironwill-api:local
+  web:
+    image: ironwill-web:local
+    ports: !override
+      - "127.0.0.1:8080:80"
+    environment:
+      - CF_CONNECTING_IP=$$http_cf_connecting_ip
+  mcp:
+    image: ironwill-mcp:local
+    profiles: !reset []
+    environment:
+      - MCP_DRAFT_DIR=/drafts
+    volumes:
+      - ./data/drafts:/drafts   # owned by uid 1000 (the image's `node` user); setup.sh does it

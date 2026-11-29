@@ -1,0 +1,7 @@
+# /etc/cloudflared/config.yml on the server: app.ironwill.fit -> the web container (loopback only).
+tunnel: 76a9f648-d514-40f7-938e-8b6d71f0bd5a
+credentials-file: /etc/cloudflared/tunnel.json
+ingress:
+  - hostname: app.ironwill.fit
+    service: http://127.0.0.1:8080
+  - service: http_status:404
