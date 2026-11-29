@@ -61,6 +61,11 @@ tr.resting td.tg .rp { display: inline-flex; }
 .empty b { display: block; color: var(--fg); font-size: 17px; margin-bottom: 6px; }
 .msg { margin: 10px 14px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--soft); font-size: 13px; }
 .msg.err { color: var(--warn); }
+.ask { margin: 10px 14px 0; padding: 12px; border-radius: 10px; background: var(--surface); font-size: 13px; }
+.ask b { display: block; font-size: 14px; margin-bottom: 2px; }
+.ask span { color: var(--soft); }
+.ask .row2 { display: flex; gap: 8px; margin-top: 10px; }
+.ask .row2 .btn { flex: 1; }
 .donecard { margin: 14px; padding: 18px; border-radius: 16px; background: var(--surface); text-align: center; }
 .donecard b { display: block; font-size: 19px; margin-bottom: 4px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
@@ -205,7 +210,7 @@ function render() {
   const started = !!S.start;
   app.innerHTML = `<div class="top"><div class="t"><b>${esc(p.routine_name)}</b><small>${started ? `<span id="el">${clock(Date.now() - S.start)}</span>` : esc(p.date)}</small></div>
       ${started ? '<button class="btn acc" data-act="finish">Finish</button>' : '<button class="btn acc" data-act="start">Start</button>'}</div>
-    ${S.error ? `<p class="msg err">${esc(S.error)}</p>` : ''}
+    ${S.confirming ? askHtml() : S.error ? `<p class="msg err">${esc(S.error)}</p>` : ''}
     <div class="wrap">${p.exercises.map((e, i) => exHtml(e, i, unit)).join('')}</div>
     <div class="foot"><span>Sets stay on this device until you finish.</span>${appUrl ? '<a href="#" data-act="app">Open the full app</a>' : ''}</div>`;
   paintRest();
@@ -279,7 +284,8 @@ document.addEventListener('click', ev => {
   if (act === 'tick') {
     const i = +b.dataset.i, j = +b.dataset.j, s = S.sets[i][j], e = S.plan.exercises[i];
     // Only the first tick (Start becomes Finish) or clearing a message changes more than this row.
-    const whole = !S.start || !!S.error;
+    const whole = !S.start || !!S.error || !!S.confirming;
+    S.confirming = false;
     if (!s.done) {
       // A blank cell takes its target (the placeholder), like the full app.
       if (e.mode === 'reps') {
@@ -299,7 +305,17 @@ document.addEventListener('click', ev => {
     return;
   }
   if (act === 'finish') return finish();
+  if (act === 'finish-now') { S.confirming = false; return finish(true); }
+  if (act === 'keep-going') { S.confirming = false; return render(); }
 });
+
+/** Finish with sets left unticked asks first, as the full app's "Finish early?" sheet does. */
+const unticked = () => S.sets.flat().filter(s => !s.done && !s.warm).length;
+function askHtml() {
+  const n = unticked();
+  return `<div class="ask"><b>Finish early?</b><span>${n} set${n > 1 ? 's' : ''} still unticked. They won't be saved.</span>
+    <div class="row2"><button class="btn" data-act="keep-going">Keep going</button><button class="btn acc" data-act="finish-now">Finish and save</button></div></div>`;
+}
 
 /** The finished workout as the coach should read it: each set against its target, skipped sets named. */
 function resultsText() {
@@ -316,7 +332,7 @@ function resultsText() {
   return [`IronWill log page: "${p.routine_name}" on ${p.date} is saved (${min} min). Results, working sets only:`, ...lines].join('\n');
 }
 
-async function finish() {
+async function finish(confirmed = false) {
   const p = S.plan;
   const exercises = p.exercises.map((e, i) => ({
     exercise: e.id,
@@ -325,9 +341,8 @@ async function finish() {
       : { reps: s.r, ...(s.w ? { weight: s.w } : {}), ...(s.warm ? { warmup: true } : {}) }),
   })).filter(x => x.sets.length);
   if (!exercises.length) { S.error = 'Tick at least one set first.'; return render(); }
-  // No confirm(): hosts may block dialogs in their sandbox. A second tap confirms instead.
-  const left = S.sets.flat().filter(s => !s.done && !s.warm).length;
-  if (left && !S.confirming) { S.confirming = true; S.error = `${left} set${left > 1 ? 's' : ''} not ticked will be left out. Tap Finish again to save.`; return render(); }
+  // No confirm(): hosts may block dialogs in their sandbox. The question is drawn in the page.
+  if (unticked() && !confirmed) { S.confirming = true; S.error = ''; return render(); }
   S.confirming = false;
   // No start time: the server takes a workout logged today as "ended now" and counts the start back
   // from the length. A start rounded to the minute plus a rounded length could land a few seconds
