@@ -66,7 +66,8 @@ Rollback: stop cloudflared on the server and start the tunnel and servers on the
 - Daily: Lightsail automatic snapshots (step 1).
 - Hourly off-server: `backup.sh` (restic, encrypted) to a Cloudflare R2 bucket. Create the bucket
   and a token limited to it, write `/etc/ironwill-backup.env` as the script's header says, then
-  `sudo sh -c 'set -a; . /etc/ironwill-backup.env; restic init'` once, and add the cron line.
+  `sudo sh -c 'set -a; . /etc/ironwill-backup.env; restic init'` once, and schedule it:
+  `echo "17 * * * * root /opt/ironwill/contrib/lightsail/backup.sh >> /var/log/ironwill-backup.log 2>&1" | sudo tee /etc/cron.d/ironwill-backup`
 - Monthly: restore the latest backup onto a scratch server and open the app.
 
 ## Updating

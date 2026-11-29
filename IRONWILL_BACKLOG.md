@@ -57,22 +57,20 @@ last sync at most every 10 minutes, a token's last use at most once a minute.)
 
 ## Hosting
 
-- **Host on an always-on server.** The app runs on a Mac behind the `ironwill-app` Cloudflare tunnel;
-  a sleeping or offline Mac fails every save. Move to a small VPS at the same `app.ironwill.fit`:
-  AWS Lightsail $12/month (2 GB, 2 burstable vCPUs, 60 GB SSD, 3 TB traffic), then $24 (4 GB) by
-  snapshot-and-recreate; or EC2 `t4g.small`/`t4g.medium`. Keep the tunnel (or Cloudflare's proxy)
-  in front so it caches the exercise media and app files.
-  - The limit is disk write latency (every save is a synchronous fsync); Lightsail's disk is very
-    likely network-attached, so a local-NVMe VPS (e.g. Hetzner) goes further for the money.
-  - Lightsail's FAQ: the system disk "could be impacted" by an instance failure. The backups below
-    are required, not optional.
-- **Backups.** All user data is the `data/` folder:
-  1. daily disk snapshots, kept 7–14 days (instance failure);
-  2. hourly encrypted off-server copies of `data/` (e.g. restic to S3 or Cloudflare R2), so at most
-     about an hour is lost if the server or region is;
-  3. a monthly restore test onto a scratch server.
+- **Production is on AWS Lightsail** since 2026-11-29: `ironwill-1`, Singapore, $12/month (2 GB,
+  2 burstable vCPUs, 60 GB SSD), Docker Compose behind the `ironwill-app` Cloudflare tunnel. Beta
+  runs on the Mac at `beta.ironwill.fit`. Details: [docs/IRONWILL_ARCHITECTURE.md](docs/IRONWILL_ARCHITECTURE.md).
+  - Next size: $24 (4 GB) by snapshot-and-recreate. The limit is disk write latency (every save
+    is a synchronous fsync); Lightsail's disk is very likely network-attached, so a local-NVMe
+    VPS (e.g. Hetzner) goes further for the money.
+- **Backups** (in place): daily Lightsail snapshots (7 kept) and hourly restic to Cloudflare R2.
+  - To do: a monthly restore test onto a scratch server.
+  - Optional: run the backup at the lowest CPU/disk priority (`nice`, `ionice`) and prune once a
+    day instead of hourly; worth it as data grows.
 
 ## Done
+
+- 2026-11-29: production moved to Lightsail, with hourly encrypted backups to R2.
 
 - 2026-11-29: fork committed and pushed (AGPL source availability).
 - 2026-11-29: log page requires a weight for loaded lifts (`needs_weight` from `preview_session`).

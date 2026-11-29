@@ -5,7 +5,7 @@
 #   RESTIC_PASSWORD=...        (keep a copy somewhere safe: without it the backups are unreadable)
 #   AWS_ACCESS_KEY_ID=...      (an R2 token limited to that bucket)
 #   AWS_SECRET_ACCESS_KEY=...
-# Cron (sudo crontab -e):  17 * * * * /opt/ironwill/contrib/lightsail/backup.sh >> /var/log/ironwill-backup.log 2>&1
+# Cron (/etc/cron.d/ironwill-backup):  17 * * * * root /opt/ironwill/contrib/lightsail/backup.sh >> /var/log/ironwill-backup.log 2>&1
 set -eu
 set -a; . /etc/ironwill-backup.env; set +a
 DATA=/opt/ironwill/data
